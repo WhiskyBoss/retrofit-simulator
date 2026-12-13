@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>住宅隔熱改造回本試算｜Retrofit Simulator</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1c2733;--muted:#5b6b7a;--line:#dde4ea;--accent:#b3541e;--accent2:#1f7a5c;--blue:#2563a8;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,"Segoe UI","Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+header{background:linear-gradient(135deg,#4a2c14,#b3541e);color:#fff;padding:28px 16px 22px}
+.wrap{max-width:1080px;margin:0 auto;padding:0 14px}
+header h1{margin:0 0 6px;font-size:1.55rem}
+header p{margin:0;opacity:.94;font-size:.95rem;max-width:780px}
+main{padding:16px 0 8px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}
+@media(min-width:880px){.grid{grid-template-columns:390px 1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 1px 3px rgba(20,40,60,.05)}
+.card h2{margin:0 0 12px;font-size:1.05rem}
+.card h3{margin:16px 0 8px;font-size:.98rem}
+.ctl{margin-bottom:12px}
+.ctl label{display:flex;justify-content:space-between;font-size:.9rem;font-weight:600;margin-bottom:4px}
+.ctl label output{color:var(--accent2);font-variant-numeric:tabular-nums}
+.ctl .row{display:flex;gap:8px;align-items:center}
+.ctl input[type=range]{flex:1;accent-color:var(--accent)}
+.ctl input[type=number]{width:92px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:.95rem}
+.ctl select{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;font-size:.95rem;background:#fff}
+.hint{font-size:.8rem;color:var(--muted);margin-top:2px}
+.measure{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:9px;cursor:pointer}
+.measure input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent2)}
+.measure .t{font-weight:700;font-size:.95rem}
+.measure .d{font-size:.83rem;color:var(--muted)}
+.measure .c{margin-left:auto;text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.kpis{grid-template-columns:repeat(3,1fr)}}
+.kpi{background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi .v{font-size:1.3rem;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .k{font-size:.82rem;color:var(--muted)}
+.kpi.good .v{color:var(--accent2)}
+canvas{width:100%;height:250px;display:block}
+table{width:100%;border-collapse:collapse;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+tr.hl td{background:#fdf0e4;font-weight:700}
+.scroll{overflow-x:auto}
+.note{background:#fff8ec;border:1px solid #f0dcb8;border-radius:10px;padding:10px 12px;font-size:.88rem;margin-top:12px}
+footer{color:var(--muted);font-size:.82rem;padding:18px 0 30px}
+footer .card{font-size:.82rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>🏠 住宅隔熱改造回本試算</h1>
+<p>以建築外殼熱傳係數與度日法（degree-days）估算外牆隔熱、屋頂隔熱、雙層玻璃、遮陽與氣密改善的節能效益、簡單回本年限、淨現值（NPV）與減碳量。氣候與材料參數均為<strong>示意參數</strong>，結果為<strong>估計</strong>，僅供初步評估。</p>
+</div></header>
+
+<main class="wrap"><div class="grid">
+<section class="card" aria-label="輸入參數">
+<h2>房屋參數（示意參數，可調整）</h2>
+
+<div class="ctl"><label>所在城市（氣候）</label>
+<select id="in-city">
+<option value="taipei" selected>台北（冷房度日高、冬季較冷）</option>
+<option value="taichung">台中</option>
+<option value="kaohsiung">高雄（冷房度日最高、幾乎不需暖氣）</option>
+</select>
+<div class="hint">冷房度日（基準 24°C）、暖房度日（基準 18°C）與窗面日射量為量級示意值，非氣象站精確統計。</div></div>
+
+<div class="ctl"><label>室內樓地板面積 <output id="o-floorArea"></output></label>
+<div class="row"><input type="range" data-key="floorArea" min="20" max="300" step="5"><input type="number" data-key="floorArea" min="20" max="300" step="5"></div>
+<div class="hint">m²（1 坪 ≈ 3.3 m²）。</div></div>
+
+<div class="ctl"><label>外牆面積 <output id="o-wallArea"></output></label>
+<div class="row"><input type="range" data-key="wallArea" min="0" max="400" step="5"><input type="number" data-key="wallArea" min="0" max="400" step="5"></div></div>
+
+<div class="ctl"><label>屋頂面積 <output id="o-roofArea"></output></label>
+<div class="row"><input type="range" data-key="roofArea" min="0" max="300" step="5"><input type="number" data-key="roofArea" min="0" max="300" step="5"></div>
+<div class="hint">頂樓住戶屋頂熱負荷明顯；非頂樓可設為 0 或較小值。</div></div>
+
+<div class="ctl"><label>窗戶面積 <output id="o-windowArea"></output></label>
+<div class="row"><input type="range" data-key="windowArea" min="0" max="120" step="1"><input type="number" data-key="windowArea" min="0" max="120" step="1"></div></div>
+
+<div class="ctl"><label>外牆 U 值 <output id="o-uWall"></output></label>
+<div class="row"><input type="range" data-key="uWall" min="0.2" max="4" step="0.1"><input type="number" data-key="uWall" min="0.2" max="4" step="0.1"></div>
+<div class="hint">W/m²·K。無隔熱 RC 牆約 2.4–3.2；有隔熱層約 0.4–0.8（示意）。</div></div>
+
+<div class="ctl"><label>屋頂 U 值 <output id="o-uRoof"></output></label>
+<div class="row"><input type="range" data-key="uRoof" min="0.2" max="4" step="0.1"><input type="number" data-key="uRoof" min="0.2" max="4" step="0.1"></div>
+<div class="hint">W/m²·K。無隔熱混凝土屋頂約 1.8–2.5（示意）。</div></div>
+
+<div class="ctl"><label>窗戶 U 值 <output id="o-uWindow"></output></label>
+<div class="row"><input type="range" data-key="uWindow" min="1" max="7" step="0.1"><input type="number" data-key="uWindow" min="1" max="7" step="0.1"></div>
+<div class="hint">W/m²·K。單層玻璃鋁窗約 5.8；雙層玻璃約 2.6–3.0（示意）。</div></div>
+
+<div class="ctl"><label>換氣／滲風率 ACH <output id="o-ach"></output></label>
+<div class="row"><input type="range" data-key="ach" min="0.1" max="2" step="0.1"><input type="number" data-key="ach" min="0.1" max="2" step="0.1"></div>
+<div class="hint">次／小時。老舊住宅氣密差約 0.8–1.2；氣密良好約 0.3–0.5（示意）。</div></div>
+
+<div class="ctl"><label>空調使用率 <output id="o-usage"></output></label>
+<div class="row"><input type="range" data-key="usage" min="0.2" max="1" step="0.05"><input type="number" data-key="usage" min="0.2" max="1" step="0.05"></div>
+<div class="hint">實際開啟冷暖氣的時數比例（相對全天候恆溫）。</div></div>
+
+<div class="ctl"><label>冷氣效率 COP <output id="o-copCool"></output></label>
+<div class="row"><input type="range" data-key="copCool" min="2" max="6" step="0.1"><input type="number" data-key="copCool" min="2" max="6" step="0.1"></div>
+<div class="hint">變頻分離式冷氣季節效率量級約 3.5–5（示意）。</div></div>
+
+<div class="ctl"><label>暖氣方式</label>
+<select id="in-heating">
+<option value="heatpump" selected>冷暖氣機（熱泵，COP 約 3.0）</option>
+<option value="resistive">電暖器（電阻加熱，COP = 1.0）</option>
+<option value="none">不使用暖氣</option>
+</select></div>
+
+<h3>經濟參數（估計，可調整）</h3>
+<div class="ctl"><label>電價 <output id="o-price"></output></label>
+<div class="row"><input type="range" data-key="price" min="1" max="10" step="0.1"><input type="number" data-key="price" min="1" max="10" step="0.1"></div>
+<div class="hint">NT$／kWh。台電住宅累進費率的邊際量級近似值。</div></div>
+
+<div class="ctl"><label>評估年限 <output id="o-years"></output></label>
+<div class="row"><input type="range" data-key="years" min="5" max="40" step="1"><input type="number" data-key="years" min="5" max="40" step="1"></div></div>
+
+<div class="ctl"><label>折現率 <output id="o-discountRate"></output></label>
+<div class="row"><input type="range" data-key="discountRate" min="0" max="0.1" step="0.005"><input type="number" data-key="discountRate" min="0" max="0.1" step="0.005"></div></div>
+
+<div class="ctl"><label>電價年漲幅 <output id="o-escalation"></output></label>
+<div class="row"><input type="range" data-key="escalation" min="0" max="0.08" step="0.005"><input type="number" data-key="escalation" min="0" max="0.08" step="0.005"></div></div>
+</section>
+
+<section>
+<div class="card">
+<h2>改造措施（勾選納入組合）</h2>
+<div id="measures"></div>
+<p class="hint">各措施單獨效益與組合效益分開計算；組合時重新計算整體熱負荷，因此交互作用（例如遮陽與雙層玻璃同時減少日射熱）不會重複計算。工程單價為估計。</p>
+</div>
+
+<div class="card" style="margin-top:14px">
+<h2>組合效益（估計）</h2>
+<div class="kpis" id="kpis"></div>
+<div class="note" id="verdict"></div>
+</div>
+
+<div class="card" style="margin-top:14px">
+<h2>各措施單獨效益比較</h2>
+<canvas id="chart" width="900" height="330"></canvas>
+<div class="scroll" style="margin-top:10px"><table id="measureTable"></table></div>
+</div>
+</section>
+</div></main>
+
+<footer class="wrap"><div class="card">
+<strong>免責聲明：</strong>本工具為非營利教育／資訊用途的簡化估計模型，採度日法與穩態熱傳近似，未考慮逐時氣象、建築蓄熱、方位角、鄰棟遮蔭、室內熱源與使用者行為；城市度日數、U 值、工程單價、電價與電力排碳係數（約 0.495 kg CO₂e／kWh）均為量級示意參數。台灣住宅電價相對低廉，隔熱改造的純財務回本期往往較長，舒適度、結露與壁癌改善、隔音與房價等非財務效益未納入計算。實際工程請洽合格廠商現場評估，並遵守建築與消防相關法規；本站不構成投資、工程或購買建議。
+</div></footer>
+
+<script>
+"use strict";
+/* ---------- Model constants (illustrative parameters, labelled 示意) ---------- */
+/* cdd: cooling degree-days base 24C; hdd: heating degree-days base 18C;
+   solar: annual irradiation on a vertical window, kWh/m2/yr. Magnitudes only. */
+var CITIES = {
+  taipei:   { name: "台北", cdd: 1050, hdd: 420, solar: 560 },
+  taichung: { name: "台中", cdd: 1150, hdd: 240, solar: 640 },
+  kaohsiung:{ name: "高雄", cdd: 1450, hdd: 70,  solar: 700 }
+};
+var CO2_KG_PER_KWH = 0.495;      /* Taiwan grid factor magnitude, approximate */
+var SOLAR_UTILISATION = 0.45;    /* share of window solar gain becoming cooling load */
+var AIR_HEAT_FACTOR = 0.33;      /* W/K per (m3/h): rho*cp/3600 approx */
+
+var MEASURES = [
+  { id: "wall", name: "外牆隔熱", desc: "外牆加隔熱層，U 值降至 0.55 W/m²·K（示意）",
+    unitCost: 2200, costBasis: "wallArea", unit: "NT$/m² 外牆",
+    apply: function (h) { h.uWall = Math.min(h.uWall, 0.55); } },
+  { id: "roof", name: "屋頂隔熱", desc: "屋頂隔熱／隔熱磚，U 值降至 0.45 W/m²·K（示意）",
+    unitCost: 1500, costBasis: "roofArea", unit: "NT$/m² 屋頂",
+    apply: function (h) { h.uRoof = Math.min(h.uRoof, 0.45); } },
+  { id: "glazing", name: "雙層玻璃", desc: "換雙層玻璃窗，U 值 2.6、SHGC 0.82→0.55（示意）",
+    unitCost: 9000, costBasis: "windowArea", unit: "NT$/m² 窗",
+    apply: function (h) { h.uWindow = Math.min(h.uWindow, 2.6); h.shgc = Math.min(h.shgc, 0.55); } },
+  { id: "shading", name: "外部遮陽", desc: "遮陽板／百葉，日射熱得降至 45%（示意）",
+    unitCost: 2500, costBasis: "windowArea", unit: "NT$/m² 窗",
+    apply: function (h) { h.shadingFactor = Math.min(h.shadingFactor, 0.45); } },
+  { id: "airtight", name: "氣密改善", desc: "門窗氣密條與封堵，滲風率降為 55%（示意）",
+    unitCost: 180, costBasis: "floorArea", unit: "NT$/m² 樓地板",
+    apply: function (h) { h.ach = h.ach * 0.55; } }
+];
+
+var DEFAULTS = {
+  city: "taipei", floorArea: 100, wallArea: 120, roofArea: 60, windowArea: 20,
+  uWall: 2.4, uRoof: 1.8, uWindow: 5.8, shgc: 0.82, shadingFactor: 1.0,
+  ach: 0.8, ceilingHeight: 3.0, usage: 0.7, copCool: 3.6, heating: "heatpump",
+  price: 3.8, years: 20, discountRate: 0.03, escalation: 0.02,
+  selected: ["roof", "shading", "airtight"]
+};
+
+function heatingCop(mode) {
+  if (mode === "heatpump") return 3.0;
+  if (mode === "resistive") return 1.0;
+  return Infinity; /* no heating */
+}
+
+/* Overall heat-loss coefficient H (W/K): fabric + infiltration. */
+function heatLossCoefficient(h) {
+  var volume = h.floorArea * h.ceilingHeight;
+  return h.uWall * h.wallArea + h.uRoof * h.roofArea + h.uWindow * h.windowArea
+       + AIR_HEAT_FACTOR * h.ach * volume;
+}
+
+/* Annual HVAC electricity (kWh/yr) via degree-days.
+   Cooling thermal = conduction/infiltration (H*CDD) + utilised solar gain.
+   Heating thermal = H*HDD. Both scaled by usage fraction. */
+function annualEnergy(h) {
+  var city = CITIES[h.city];
+  var H = heatLossCoefficient(h);
+  var solarGain = h.windowArea * h.shgc * h.shadingFactor * city.solar * SOLAR_UTILISATION;
+  var coolThermal = (H * city.cdd * 24 / 1000 + solarGain) * h.usage;
+  var heatThermal = (H * city.hdd * 24 / 1000) * h.usage;
+  var copH = heatingCop(h.heating);
+  var coolElec = coolThermal / h.copCool;
+  var heatElec = isFinite(copH) ? heatThermal / copH : 0;
+  return { H: H, solarGain: solarGain, coolThermal: coolThermal, heatThermal: heatThermal,
+           coolElec: coolElec, heatElec: heatElec, totalElec: coolElec + heatElec };
+}
+
+function measureById(id) {
+  return MEASURES.filter(function (m) { return m.id === id; })[0];
+}
+function measureCost(house, m) { return m.unitCost * house[m.costBasis]; }
+
+/* Return a modified copy of the house with the given measures applied,
+   plus their total estimated cost. Interactions are handled because the
+   energy model is re-run on the combined envelope. */
+function applyMeasures(house, ids) {
+  var h = Object.assign({}, house);
+  var cost = 0;
+  ids.forEach(function (id) {
+    var m = measureById(id);
+    if (!m) return;
+    m.apply(h);
+    cost += measureCost(house, m);
+  });
+  return { house: h, cost: cost };
+}
+
+function npvOf(cost, annualSavingNT, years, discountRate, escalation) {
+  var npv = -cost;
+  for (var t = 1; t <= years; t++) {
+    npv += annualSavingNT * Math.pow(1 + escalation, t - 1) / Math.pow(1 + discountRate, t);
+  }
+  return npv;
+}
+function simplePayback(cost, annualSavingNT) {
+  return annualSavingNT > 0 ? cost / annualSavingNT : Infinity;
+}
+
+function evaluate(cfg, ids) {
+  var base = annualEnergy(cfg);
+  var applied = applyMeasures(cfg, ids);
+  var after = annualEnergy(applied.house);
+  var savedKwh = base.totalElec - after.totalElec;
+  var savedNT = savedKwh * cfg.price;
+  return {
+    ids: ids.slice(), cost: applied.cost, base: base, after: after,
+    savedKwh: savedKwh, savedNT: savedNT,
+    savedPct: base.totalElec > 0 ? savedKwh / base.totalElec : 0,
+    payback: simplePayback(applied.cost, savedNT),
+    npv: npvOf(applied.cost, savedNT, cfg.years, cfg.discountRate, cfg.escalation),
+    co2SavedKg: savedKwh * CO2_KG_PER_KWH
+  };
+}
+
+function computeAll(cfg) {
+  return {
+    cfg: cfg,
+    baseline: annualEnergy(cfg),
+    perMeasure: MEASURES.map(function (m) {
+      var r = evaluate(cfg, [m.id]);
+      r.measure = m;
+      return r;
+    }),
+    package: evaluate(cfg, cfg.selected)
+  };
+}
+
+/* ---------- UI ---------- */
+var state = Object.assign({}, DEFAULTS, { selected: DEFAULTS.selected.slice() });
+var lastResult = null;
+var UNITS = { floorArea: " m²", wallArea: " m²", roofArea: " m²", windowArea: " m²",
+  uWall: " W/m²·K", uRoof: " W/m²·K", uWindow: " W/m²·K", ach: " 次/h",
+  usage: "", copCool: "", price: " NT$/kWh", years: " 年",
+  discountRate: "", escalation: "" };
+function fmt(n, d) {
+  if (!isFinite(n)) return "—";
+  return n.toLocaleString("zh-TW", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+}
+function pct(x, d) { return fmt(100 * x, d == null ? 1 : d) + "%"; }
+
+function syncControls() {
+  document.querySelectorAll("[data-key]").forEach(function (el) {
+    el.value = state[el.getAttribute("data-key")];
+  });
+  Object.keys(UNITS).forEach(function (k) {
+    var o = document.getElementById("o-" + k);
+    if (!o) return;
+    var v = state[k];
+    o.textContent = (k === "discountRate" || k === "escalation" || k === "usage")
+      ? pct(v, k === "usage" ? 0 : 1)
+      : fmt(v, v % 1 ? (Math.abs(v) < 10 ? 2 : 1) : 0) + UNITS[k];
+  });
+  document.getElementById("in-city").value = state.city;
+  document.getElementById("in-heating").value = state.heating;
+}
+
+function renderMeasures() {
+  document.getElementById("measures").innerHTML = MEASURES.map(function (m) {
+    var on = state.selected.indexOf(m.id) >= 0;
+    return '<label class="measure"><input type="checkbox" data-measure="' + m.id + '"' + (on ? " checked" : "") +
+      '><span><span class="t">' + m.name + '</span><br><span class="d">' + m.desc + '</span></span>' +
+      '<span class="c">NT$ ' + fmt(measureCost(state, m)) + '<br><span class="d">' + fmt(m.unitCost) + " " + m.unit + "</span></span></label>";
+  }).join("");
+  document.querySelectorAll("[data-measure]").forEach(function (el) {
+    el.addEventListener("change", function () {
+      var id = el.getAttribute("data-measure");
+      if (el.checked && state.selected.indexOf(id) < 0) state.selected.push(id);
+      if (!el.checked) state.selected = state.selected.filter(function (x) { return x !== id; });
+      render();
+    });
+  });
+}
+
+function render() {
+  var r = computeAll(state); lastResult = r;
+  renderMeasures();
+  var p = r.package, b = r.baseline;
+  var kpis = [
+    ["改造前冷暖氣用電（估計）", fmt(b.totalElec) + " kWh/年", ""],
+    ["改造後用電（估計）", fmt(p.after.totalElec) + " kWh/年", ""],
+    ["年節電量", fmt(p.savedKwh) + " kWh（" + pct(p.savedPct, 0) + "）", "good"],
+    ["年省電費（估計）", "NT$ " + fmt(p.savedNT), "good"],
+    ["工程成本（估計）", "NT$ " + fmt(p.cost), ""],
+    ["簡單回本年限（估計）", p.cost === 0 ? "—" : (isFinite(p.payback) ? fmt(p.payback, 1) + " 年" : "無法回本"), ""],
+    [state.years + " 年 NPV（估計）", "NT$ " + fmt(p.npv), p.npv >= 0 ? "good" : ""],
+    ["年減碳量（估計）", fmt(p.co2SavedKg) + " kg CO₂e", "good"],
+    ["熱損失係數 H", fmt(b.H) + " → " + fmt(p.after.H) + " W/K", ""]
+  ];
+  document.getElementById("kpis").innerHTML = kpis.map(function (k) {
+    return '<div class="kpi ' + k[2] + '"><div class="v">' + k[1] + '</div><div class="k">' + k[0] + "</div></div>";
+  }).join("");
+
+  var v = document.getElementById("verdict");
+  if (state.selected.length === 0) {
+    v.textContent = "尚未勾選任何措施：請在上方勾選想評估的改造項目。";
+  } else if (p.npv >= 0) {
+    v.textContent = "以目前假設（電價年漲 " + pct(state.escalation, 1) + "、折現率 " + pct(state.discountRate, 1) +
+      "），此組合在 " + state.years + " 年內 NPV 為正，估計約 " + fmt(p.payback, 1) + " 年回本；實際效益受施工品質與使用習慣影響。";
+  } else {
+    v.textContent = "以目前假設，此組合 " + state.years + " 年 NPV 為負、估計回本約 " +
+      (isFinite(p.payback) ? fmt(p.payback, 1) + " 年" : "無法回本") +
+      "。台灣住宅電價相對低廉，隔熱改造的價值常在舒適度、減少結露壁癌與減碳；可優先挑選回本較短的措施（見下表），或調整電價／成本假設再比較。";
+  }
+
+  var rows = "<tr><th>措施（單獨施作）</th><th>成本 NT$</th><th>年節電 kWh</th><th>年省 NT$</th><th>回本（年）</th><th>NPV NT$</th><th>減碳 kg/年</th></tr>";
+  r.perMeasure.forEach(function (m) {
+    var on = state.selected.indexOf(m.measure.id) >= 0;
+    rows += "<tr" + (on ? ' class="hl"' : "") + "><td>" + m.measure.name + "</td><td>" + fmt(m.cost) +
+      "</td><td>" + fmt(m.savedKwh) + "</td><td>" + fmt(m.savedNT) + "</td><td>" +
+      (isFinite(m.payback) ? fmt(m.payback, 1) : "—") + "</td><td>" + fmt(m.npv) +
+      "</td><td>" + fmt(m.co2SavedKg) + "</td></tr>";
+  });
+  rows += '<tr class="hl"><td>勾選組合（合計）</td><td>' + fmt(p.cost) + "</td><td>" + fmt(p.savedKwh) +
+    "</td><td>" + fmt(p.savedNT) + "</td><td>" + (p.cost === 0 ? "—" : (isFinite(p.payback) ? fmt(p.payback, 1) : "—")) +
+    "</td><td>" + fmt(p.npv) + "</td><td>" + fmt(p.co2SavedKg) + "</td></tr>";
+  document.getElementById("measureTable").innerHTML = rows;
+  drawChart(r.perMeasure);
+}
+
+function drawChart(perMeasure) {
+  var cv = document.getElementById("chart");
+  if (!cv || typeof cv.getContext !== "function") return;
+  var ctx = null;
+  try { ctx = cv.getContext("2d"); } catch (e) { ctx = null; }
+  if (!ctx) return;
+  var W = cv.width, H = cv.height, padL = 46, padR = 16, padT = 26, padB = 44;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var maxV = 1;
+  perMeasure.forEach(function (m) { maxV = Math.max(maxV, m.savedNT); });
+  maxV *= 1.18;
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = "13px sans-serif";
+  ctx.fillStyle = "#1c2733"; ctx.textAlign = "left";
+  ctx.fillText("各措施年省電費（NT$/年，估計）", padL, 16);
+  ctx.strokeStyle = "#dde4ea"; ctx.fillStyle = "#5b6b7a";
+  for (var g = 0; g <= 4; g++) {
+    var y = padT + ih - ih * g / 4;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + iw, y); ctx.stroke();
+    ctx.textAlign = "right"; ctx.fillText(fmt(maxV * g / 4), padL - 6, y + 4);
+  }
+  var slot = iw / perMeasure.length, bw = Math.min(86, slot * 0.55);
+  perMeasure.forEach(function (m, i) {
+    var cx = padL + slot * (i + 0.5);
+    var bh = ih * Math.max(0, m.savedNT) / maxV;
+    var on = state.selected.indexOf(m.measure.id) >= 0;
+    ctx.fillStyle = on ? "#1f7a5c" : "#c3cfd9";
+    ctx.fillRect(cx - bw / 2, padT + ih - bh, bw, bh);
+    ctx.fillStyle = "#1c2733"; ctx.textAlign = "center";
+    ctx.fillText(fmt(m.savedNT), cx, padT + ih - bh - 6);
+    ctx.fillStyle = "#5b6b7a";
+    ctx.fillText(m.measure.name, cx, H - 24);
+    ctx.fillText(isFinite(m.payback) ? "回本 " + fmt(m.payback, 0) + " 年" : "—", cx, H - 6);
+  });
+}
+
+document.querySelectorAll("[data-key]").forEach(function (el) {
+  el.addEventListener("input", function () {
+    var k = el.getAttribute("data-key"), val = parseFloat(el.value);
+    if (isFinite(val)) { state[k] = val; syncControls(); render(); }
+  });
+});
+document.getElementById("in-city").addEventListener("change", function (e) { state.city = e.target.value; render(); });
+document.getElementById("in-heating").addEventListener("change", function (e) { state.heating = e.target.value; render(); });
+
+syncControls();
+render();
+
+window.__app = {
+  CITIES: CITIES, MEASURES: MEASURES, DEFAULTS: DEFAULTS,
+  CO2_KG_PER_KWH: CO2_KG_PER_KWH, SOLAR_UTILISATION: SOLAR_UTILISATION,
+  heatingCop: heatingCop, heatLossCoefficient: heatLossCoefficient,
+  annualEnergy: annualEnergy, measureById: measureById, measureCost: measureCost,
+  applyMeasures: applyMeasures, npvOf: npvOf, simplePayback: simplePayback,
+  evaluate: evaluate, computeAll: computeAll,
+  getState: function () { return Object.assign({}, state, { selected: state.selected.slice() }); },
+  setState: function (patch) { Object.assign(state, patch); syncControls(); render(); return lastResult; },
+  getLastResult: function () { return lastResult; }
+};
+</script>
+</body>
+</html>
